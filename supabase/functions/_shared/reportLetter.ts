@@ -69,7 +69,7 @@ export function letterDisplayTitle(boxTitle: string): string {
 }
 
 // 캐시에 싣는 목록: 보낸 장, 최근 달부터. 한 장이 두 등록에 걸려도 한 줄(registrationId = 그 장이 걸린 등록 하나).
-// (261209 대표 "12월에 가정통신문 2개, 둘 다 보이게") 같은 달 다른 장은 따로 한 줄씩(id = 그 장). 같은 달 안은 먼저 만든 장부터.
+// (261209 대표 "12월에 가정통신문 2개, 둘 다 보이게") 같은 달 다른 장은 따로 한 줄씩(id = 그 장). 같은 달 안은 최근에 만든 장부터.
 // 실패해도 리포트 동기화는 계속한다.
 export async function buildLetterList(regIds: string[]): Promise<LetterListItem[]> {
 	if (!regIds.length) return []
@@ -86,7 +86,8 @@ export async function buildLetterList(regIds: string[]): Promise<LetterListItem[
 		const byId = new Map<string, LetterListItem & { created: string }>()
 		for (const x of perReg.flat()) if (x.month && !byId.has(x.id)) byId.set(x.id, x)
 		return Array.from(byId.values())
-			.sort((a, b) => b.month.localeCompare(a.month) || a.created.localeCompare(b.created))
+			// 같은 달 안은 최근에 만든 장이 위(261209 대표).
+			.sort((a, b) => b.month.localeCompare(a.month) || b.created.localeCompare(a.created))
 			.slice(0, LIST_LIMIT)
 			.map(({ created: _c, ...x }) => x)
 	} catch (err) {
