@@ -1957,6 +1957,18 @@ function openFromLinkParam() {
     if (l) openLetter(letterKey(l), false)
     return
   }
+  // (261209) 수료 보고서 링크: 그 진도교재 화면을 열고 수료 구역을 펼친다(id가 안 맞으면 첫 화면 그대로).
+  const bm = open.match(/^book-([0-9a-z-]{1,64})$/i)
+  if (bm) {
+    const reg = STUDENT && (STUDENT.registrations || []).find((r) => r.token === REPORT_ACCESS_TOKEN)
+    const want = bm[1].replace(/-/g, "").toLowerCase()
+    const book = reg && (reg.books || []).find((b) => String(b.id || "").replace(/-/g, "").toLowerCase() === want)
+    if (!book) return
+    window.openRegistration(reg.token)
+    completionOpenBookId = book.id
+    openBookStudy(book.title, book.id)
+    return
+  }
   const m = open.match(/^(week|month)-(\d{4})-(\d{2})(?:-(\d{2}))?$/)
   if (!m || !STUDENT) return
   const reg = (STUDENT.registrations || []).find((r) => r.token === REPORT_ACCESS_TOKEN)

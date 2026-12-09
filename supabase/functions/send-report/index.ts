@@ -225,7 +225,7 @@ Deno.serve(async (req) => {
           // 포함한 완성 캐시까지 성공해야 반환한다. 실패하면 아래 catch로 이동해 알림톡을 보내지 않는다.
           const { access_token, cacheRow } = await refreshStudentReport(registrationId)
           // (261202) 주간·월간이면 링크가 그 보고서 화면으로 바로 열린다(noticeBlocks reportOpenQuery).
-          const tokenQueryString = REPORT_PATH + "?token=" + access_token + reportOpenQuery(reportType, period.start)
+          const tokenQueryString = REPORT_PATH + "?token=" + access_token + reportOpenQuery(reportType, period.start, getRelationFirstId(reportPage, "진도교재"))
 
           // 현재 전송하려는 보고서에 선생님 코멘트가 있다면, 방금 생성한 캐시에 그 보고서 행이 실제로
           // 포함됐는지 확인한다. 코멘트 누락 상태로 링크를 보내는 것을 마지막 단계에서 차단한다.

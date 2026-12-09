@@ -125,3 +125,12 @@ Deno.test("v2.8.0 구역: 교재비 [교재 내역]은 교재마다 한 줄 + �
 	eq(b.textbookListBlock("📘 개념원리 공통수학1 : 15,000원\n📘 쎈 공통수학1 : 16,000원\n📚 청구 금액 : 31,000원"), "📚 개념원리 공통수학1  15,000원\n📚 쎈 공통수학1  16,000원\n🧾 합계  31,000원")
 	eq(b.textbookListBlock(""), "📚 교재  없음")
 })
+
+Deno.test("261209 알림톡 링크: 수료 보고서는 그 진도교재 화면, 주간·월간·가정통신문은 그대로", () => {
+	eq(b.reportOpenQuery("수료 보고서", "2026-12-09", "21cb100a-49b8-4ef3-8e48-f8bf5da3c737"), "&open=book-21cb100a49b84ef38e48f8bf5da3c737")
+	eq(b.reportOpenQuery("수료 보고서", "2026-12-09", null), "")
+	eq(b.reportOpenQuery("수료 보고서", "2026-12-09", "a b"), "")
+	eq(b.reportOpenQuery("월간 보고서", "2026-10-01", "bk"), "&open=month-2026-10")
+	eq(b.reportOpenQuery("주간 보고서", "2026-10-05"), "&open=week-2026-10-05")
+	eq(b.letterOpenQuery("La-1"), "&open=letter-la1")
+})

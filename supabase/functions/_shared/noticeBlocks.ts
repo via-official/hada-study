@@ -109,7 +109,12 @@ const bookFromTitle = (page: any) => {
 }
 // (261202) 주간·월간 보고서 알림톡 링크(#{페이지ID} 값 끝)에 붙여, 학부모가 누르면 리포트가 그 보고서 화면(그 주·그 달)으로 바로 열리게 한다.
 // 템플릿은 그대로(변수 값만 길어짐). 수료 보고서·기간 없음은 붙이지 않는다(예전처럼 첫 화면).
-export function reportOpenQuery(reportType: string, periodStart: string | null | undefined): string {
+// (261209) 수료 보고서는 그 진도교재 화면(수료 구역)으로 바로 열린다(&open=book-<진도교재 id>).
+export function reportOpenQuery(reportType: string, periodStart: string | null | undefined, bookId?: string | null): string {
+	if (reportType === "수료 보고서") {
+		const id = String(bookId ?? "").replace(/-/g, "").toLowerCase()
+		return /^[0-9a-z]{1,64}$/.test(id) ? "&open=book-" + id : ""
+	}
 	const day = String(periodStart ?? "").slice(0, 10)
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return ""
 	if (reportType === "월간 보고서") return "&open=month-" + day.slice(0, 7)
