@@ -152,7 +152,7 @@ async function prepareReport(page: any): Promise<Prepared> {
 		"#{학습기간}": v("학습기간"),
 		// (v2.8.0 구역) 주간·월간 학습·활동 보고서의 구역 변수.
 		...reportSectionVars(page),
-		"#{페이지ID}": REPORT_PATH + "?token=" + access_token + reportOpenQuery(reportType, period.start),
+		"#{페이지ID}": REPORT_PATH + "?token=" + access_token + reportOpenQuery(reportType, period.start, getRelationFirstId(page, "진도교재")),
 	}
 	const chain = await reportConfigChain(reportType, registrationId, (id) => noticeDeps.getPage(id))
 	return {

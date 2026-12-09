@@ -169,6 +169,7 @@ function buildCompletionHtml(r, book, items, bookTests) {
   const testHtml = testPoints.filter((p) => p.avg !== null).length ? sub("평가") + card(buildTestTrendChartHtml(testPoints)) : ""
 
   // (v2.8.0 보고서 본문) 한마디 아래 선생님 보고서(반 전체 = 수료 발송함 본문, 학생 = 수료 보고서 본문). 보낸 보고서만, 비면 숨김.
+  const openNow = !!(completionOpenBookId && book.id && completionOpenBookId === book.id)
   const detail = progressHtml + testHtml + (note && note.comment ? sub("선생님 한마디") + card(`<div class="speech">${esc(note.comment)}</div>`) : "") + reportBodySlotHtml(note)
   return `
         <h3 class="sec-title"><span class="sec-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg></span>수료</h3>
@@ -178,8 +179,8 @@ function buildCompletionHtml(r, book, items, bookTests) {
               <div class="log-title-row"><div class="log-title">${esc(josa(bookNoun(book), "을", "를"))} 모두 마쳤어요</div><span class="log-pill tone-green">${esc(withDow(book.completedOn))}</span></div>
             </div>
           </div>
-          <div class="log-meta">${renderLogMetaRows("", "", [start ? `기간: ${md(start)} ~ ${md(end)}` : "", lessonCount ? `수업: ${lessonCount}회` : ""].filter(Boolean))}${detail ? `<button type="button" class="log-extra-chevron" onclick="toggleLogExtra(this)" aria-label="수료 내용 펼치기">${CHEVRON_DOWN_SVG}</button>` : ""}</div>
-          ${detail ? `<div class="log-extra completion-detail">${detail}</div>` : ""}
+          <div class="log-meta">${renderLogMetaRows("", "", [start ? `기간: ${md(start)} ~ ${md(end)}` : "", lessonCount ? `수업: ${lessonCount}회` : ""].filter(Boolean))}${detail ? `<button type="button" class="log-extra-chevron${openNow ? " open" : ""}" onclick="toggleLogExtra(this)" aria-label="수료 내용 펼치기">${CHEVRON_DOWN_SVG}</button>` : ""}</div>
+          ${detail ? `<div class="log-extra completion-detail${openNow ? " show" : ""}">${detail}</div>` : ""}
         </div>`
 }
 // 점이 많으면 날짜 글씨가 겹치므로 처음·끝과 몇 칸마다 하나만 남긴다(점·값은 그대로).
@@ -857,6 +858,7 @@ const app = document.getElementById("app")
 let view = "intro" // "intro" | "detail" | "schedule" | "book" | "letter" | "letters" | "plan" | "plans"
 let selectedToken = null
 let selectedBookTitle = null
+let completionOpenBookId = "" // (261209) 수료 보고서 링크로 연 교재: 수료 구역을 펼친 채로 그린다(교재 상세를 닫으면 지움).
 let selectedBookId = "" // (v2.8.0) 진도교재 ID. 같은 교재·프로그램을 두 번 하면 이름이 같아 ID로 나눈다.
 let scheduleMonthIndex = 0
 let expandedSection = null // "basic" | "registrations" | null
@@ -953,6 +955,7 @@ function openBookStudy(title, id) {
   window.scrollTo({ top: 0 })
 }
 function closeBookDetail() {
+  completionOpenBookId = ""
   view = "detail"
   selectedBookTitle = null
   selectedBookId = ""
