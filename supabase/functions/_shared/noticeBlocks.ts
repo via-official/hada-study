@@ -116,6 +116,12 @@ export function reportOpenQuery(reportType: string, periodStart: string | null |
 	if (reportType === "주간 보고서") return "&open=week-" + day
 	return ""
 }
+// (261209) 월간 일정 안내 알림톡 링크 끝에 붙여, 리포트가 그 가정통신문(장 id — 같은 달 두 장이어도 그 장)으로 바로 열리게 한다.
+// id가 이상하면 붙이지 않는다(첫 화면).
+export function letterOpenQuery(letterId: string | null | undefined): string {
+	const id = String(letterId ?? "").replace(/-/g, "").toLowerCase()
+	return /^[0-9a-z]{1,64}$/.test(id) ? "&open=letter-" + id : ""
+}
 
 export function reportSectionVars(page: any): Record<string, string> {
 	return {

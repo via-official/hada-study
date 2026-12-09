@@ -676,7 +676,8 @@ function buildHomeHeroHtml(r) {
 // ===== 가정통신문 (첫 화면 일정 아래 → 본문 → 목록) =====
 // (v2.8.0 항목 148, 261125 대표) 학생당 한 장: 반에 들어가기 전 첫 화면 일정 아래에서 달마다 한 줄. 반 화면에는 없다.
 // 목록은 캐시에 있고(달마다 한 줄), 본문은 누를 때 읽는다(get-report-letter).
-let selectedLetterMonth = ""
+// (261209 대표 "12월에 가정통신문 2개, 둘 다 보이게") 한 장 = 열쇠 하나(장 id, 옛 캐시는 달). 같은 달 두 장은 따로 한 줄.
+let selectedLetterKey = ""
 let letterFromList = false
 const letterCache = {}
 const LETTER_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M22 7l-10 6L2 7"></path></svg>`
@@ -686,33 +687,54 @@ function letterLabel(month) {
   const [y, m] = String(month).split("-")
   return `${y === MOCK_TODAY.slice(0, 4) ? "" : `${y}년 `}${Number(m)}월 가정통신문`
 }
-function letterRowHtml(month, fromList) {
-  return `<button type="button" class="letter-row" onclick="openLetter(${jsArg(month)}, ${fromList})"><b>${esc(letterLabel(month))}</b>${LETTER_CHEVRON}</button>`
+function letterKey(l) {
+  return l ? String(l.id || l.month || "") : ""
 }
 function studentLetters() {
-  const byMonth = new Map()
-  for (const l of STUDENT.letters || []) if (!byMonth.has(l.month)) byMonth.set(l.month, l)
-  return Array.from(byMonth.values()).sort((a, b) => b.month.localeCompare(a.month))
+  const seen = new Set()
+  const out = []
+  for (const l of STUDENT.letters || []) {
+    const k = letterKey(l)
+    if (k && !seen.has(k)) { seen.add(k); out.push(l) }
+  }
+  // 최근 달부터. 같은 달 안은 서버 순서(먼저 만든 장부터) 그대로.
+  return out.sort((a, b) => b.month.localeCompare(a.month))
 }
-function letterKey(month) {
-  return String(month)
+function letterByKey(key) {
+  return studentLetters().find((l) => letterKey(l) === key) || null
+}
+// 같은 달에 두 장 이상이면 장 제목으로 나눠 보인다. 한 장이면 "12월 가정통신문".
+function letterTitle(l) {
+  if (!l) return "가정통신문"
+  return l.title && studentLetters().filter((x) => x.month === l.month).length > 1 ? l.title : letterLabel(l.month)
+}
+function letterRowHtml(l, fromList) {
+  return `<button type="button" class="letter-row" onclick="openLetter(${jsArg(letterKey(l))}, ${fromList})"><b>${esc(letterTitle(l))}</b>${LETTER_CHEVRON}</button>`
 }
 // (261125 대표) 첫 화면 마지막 칸: 가장 최근 달 가정통신문 본문을 바로 펼쳐 보이고(들어가는 페이지 없음),
 // 칸이 길면 그대로 아래로 스크롤, 맨 아래 [목록]을 누를 때만 달 목록 페이지로 간다.
 function latestLetterMonth() {
   return studentLetters()[0]?.month || ""
 }
-function introLetterBodyHtml() {
+// 가장 최근 달의 장 전부(같은 달 두 장이면 둘 다 펼침, 261209).
+function latestLetters() {
   const month = latestLetterMonth()
-  if (!month) return ""
-  const key = letterKey(month)
-  if (!letterCache[key]) { letterCache[key] = { loading: true }; fetchLetter(month) }
+  return month ? studentLetters().filter((l) => l.month === month) : []
+}
+function introOneLetterHtml(l) {
+  const key = letterKey(l)
+  if (!letterCache[key]) { letterCache[key] = { loading: true }; fetchLetter(l) }
   const state = letterCache[key]
-  if (state.failed) return `<div class="card"><div class="empty">가정통신문을 불러오지 못했어요</div><button type="button" class="letter-action" onclick="retryIntroLetter()">다시 시도</button></div>`
+  if (state.failed) return `<div class="card"><div class="empty">가정통신문을 불러오지 못했어요</div><button type="button" class="letter-action" onclick="retryIntroLetter(${jsArg(key)})">다시 시도</button></div>`
   return letterBodyHtml(state).trim() || `<div class="card"><div class="empty">안내 내용이 없어요</div></div>`
 }
-function retryIntroLetter() {
-  delete letterCache[letterKey(latestLetterMonth())]
+function introLetterBodyHtml() {
+  const list = latestLetters()
+  if (list.length <= 1) return list.length ? introOneLetterHtml(list[0]) : ""
+  return list.map((l, i) => `${i ? `<hr class="feed-source-activity-divider">` : ""}<h3 class="sec-title">${esc(letterTitle(l))}</h3>${introOneLetterHtml(l)}`).join("")
+}
+function retryIntroLetter(key) {
+  delete letterCache[key]
   const slot = document.getElementById("letter-inline")
   if (slot) slot.innerHTML = introLetterBodyHtml()
 }
@@ -741,9 +763,9 @@ function buildIntroLetterHtml() {
         <div class="up-hint" onclick="scrollToSchedule()"><span class="chevron"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="17 11 12 6 7 11"></polyline><polyline points="17 18 12 13 7 18"></polyline></svg></span>이전으로</div>
       </div>`
 }
-async function fetchLetter(month) {
-  const registrationId = (STUDENT.letters || []).find((l) => l.month === month)?.registrationId || ""
-  const key = letterKey(month)
+async function fetchLetter(l) {
+  const { month, registrationId } = l
+  const key = letterKey(l)
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/get-report-letter`, {
       method: "POST",
@@ -752,7 +774,7 @@ async function fetchLetter(month) {
         "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ token: REPORT_ACCESS_TOKEN, month, registrationId }),
+      body: JSON.stringify({ token: REPORT_ACCESS_TOKEN, month, registrationId, ...(l.id ? { letterId: l.id } : {}) }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok || !data.letter) throw new Error(data.error || `HTTP ${res.status}`)
@@ -761,10 +783,10 @@ async function fetchLetter(month) {
     console.error("fetchLetter failed", err)
     letterCache[key] = { failed: true }
   }
-  if (view === "letter" && letterKey(selectedLetterMonth) === key) renderApp()
+  if (view === "letter" && selectedLetterKey === key) renderApp()
   // 첫 화면 칸은 다시 그리지 않고 본문 자리만 채운다(스크롤 위치 그대로).
   const slot = document.getElementById("letter-inline")
-  if (slot && key === letterKey(latestLetterMonth())) slot.innerHTML = introLetterBodyHtml()
+  if (slot && latestLetters().some((x) => letterKey(x) === key)) slot.innerHTML = introLetterBodyHtml()
 }
 // (v2.8.0, 11/10 대표) 선생님 한마디 카드: 한마디 + 작은 글씨(선생님·기간) + 펼치면 본문. 학습기록 카드와 같은 모양(.log-card).
 //  - 주간·월간 보고서: 반 전체(반 발송함 본문) → 선 → ○○ 학생(보고서 본문)
@@ -858,14 +880,15 @@ function letterToTop() {
   window.scrollTo({ top: 0 })
   document.body.scrollTop = 0
 }
-function openLetter(month, fromList) {
-  selectedLetterMonth = String(month)
+function openLetter(key, fromList) {
+  const l = letterByKey(String(key))
+  if (!l) return
+  selectedLetterKey = letterKey(l)
   letterFromList = !!fromList
   view = "letter"
-  const key = letterKey(selectedLetterMonth)
-  if (!letterCache[key] || letterCache[key].failed) {
-    letterCache[key] = { loading: true }
-    fetchLetter(selectedLetterMonth)
+  if (!letterCache[selectedLetterKey] || letterCache[selectedLetterKey].failed) {
+    letterCache[selectedLetterKey] = { loading: true }
+    fetchLetter(l)
   }
   renderApp()
   letterToTop()
@@ -911,7 +934,7 @@ function reportSkeletonHtml() {
 }
 function letterBodyHtml(state) {
   if (!state || state.loading) return letterSkeletonHtml()
-  if (state.failed) return `<div class="card"><div class="empty">가정통신문을 불러오지 못했어요</div><button type="button" class="letter-action" onclick="openLetter(${jsArg(selectedLetterMonth)}, ${letterFromList})">다시 시도</button></div>`
+  if (state.failed) return `<div class="card"><div class="empty">가정통신문을 불러오지 못했어요</div><button type="button" class="letter-action" onclick="openLetter(${jsArg(selectedLetterKey)}, ${letterFromList})">다시 시도</button></div>`
   const l = state.letter
   const s = l.schedule || {}
   const schedule = [letterLinesHtml("휴원 일정", s.rest), letterLinesHtml("학원 일정", s.academy), letterLinesHtml("학사 일정", s.school)].join("")
@@ -945,8 +968,8 @@ function letterPageHtml(current, title, inner) {
   `
 }
 function renderLetterDetail() {
-  const state = letterCache[letterKey(selectedLetterMonth)]
-  return letterPageHtml("가정통신문", letterLabel(selectedLetterMonth), `
+  const state = letterCache[selectedLetterKey]
+  return letterPageHtml("가정통신문", letterTitle(letterByKey(selectedLetterKey)), `
         ${letterBodyHtml(state)}
         ${state && !state.loading ? `<button type="button" class="letter-action" onclick="openLetterList()">목록으로</button>` : ""}`)
 }
@@ -954,7 +977,7 @@ function renderLetterList() {
   const letters = studentLetters()
   return letterPageHtml("가정통신문", "가정통신문", `
         <div class="section-hint">보낸 가정통신문을 달별로 볼 수 있어요</div>
-        <div class="card">${letters.length ? letters.map((l) => letterRowHtml(l.month, true)).join("") : `<div class="empty">아직 받은 가정통신문이 없어요.</div>`}</div>`)
+        <div class="card">${letters.length ? letters.map((l) => letterRowHtml(l, true)).join("") : `<div class="empty">아직 받은 가정통신문이 없어요.</div>`}</div>`)
 }
 
 // ===== 월별 학습계획서 (반 화면 홈 탭 맨 아래 → 본문 → 목록) =====
@@ -1921,8 +1944,17 @@ async function initApp() {
 // (261202) 주간·월간 보고서 알림톡 링크 끝의 `open=month-2026-10` · `open=week-2026-10-26`이면 링크를 연 반의
 // [보고서] 탭 그 달·그 주로 바로 연다. 값이 없거나 볼 수 없는 기간(조회 범위 밖)이면 지금처럼 첫 화면.
 // 뒤로가기는 첫 화면(반 고르기)으로 간다(반을 직접 연 것과 같은 방문 기록).
+// (261209) 월간 일정 안내 알림톡 링크 끝의 `open=letter-<장 id>`이면 그 가정통신문 본문을 바로 연다(같은 달 두 장이어도 그 장).
+// `letter-2026-12`(달)이면 그 달 첫 장. 목록에 없으면 첫 화면. 뒤로가기는 첫 화면 가정통신문 칸(본문 ← 버튼과 같음).
 function openFromLinkParam() {
   const open = new URLSearchParams(window.location.search).get("open") || ""
+  const lm = open.match(/^letter-([0-9a-z-]{1,64})$/i)
+  if (lm) {
+    const v = lm[1].toLowerCase()
+    const l = STUDENT && studentLetters().find((x) => (x.id && x.id.replace(/-/g, "").toLowerCase() === v.replace(/-/g, "")) || (/^\d{4}-\d{2}$/.test(v) && x.month === v))
+    if (l) openLetter(letterKey(l), false)
+    return
+  }
   const m = open.match(/^(week|month)-(\d{4})-(\d{2})(?:-(\d{2}))?$/)
   if (!m || !STUDENT) return
   const reg = (STUDENT.registrations || []).find((r) => r.token === REPORT_ACCESS_TOKEN)

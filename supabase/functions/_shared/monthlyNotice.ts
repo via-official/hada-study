@@ -21,7 +21,7 @@ import { eventKind } from "./scheduleCategory.ts"
 import { inPeriodRegistration, resolveBatchDataSourceId, seoulDay, studentNameOf } from "./classReportPlan.ts"
 import { eventLine, inMonth, isAcademyWide, monthFilter, monthLabel, nextMonthKey, type Section, sectionListText, sectionOf } from "./scheduleNotice.ts"
 import { noteText } from "./lessonNotice.ts"
-import { alimtalkVar, BULLET, NO_NOTE } from "./noticeBlocks.ts"
+import { alimtalkVar, BULLET, letterOpenQuery, NO_NOTE } from "./noticeBlocks.ts"
 
 // 가정통신문 장의 전송로그 중 성공한 알림톡(발송 구분 "월간 일정 안내", 발송 상태 "성공")이 있나 = "보낸 적 있음".
 // 다시 보내기 잠금(noticeQueue)과 학부모 리포트의 보낸 장 판단(reportLetter)이 같이 쓴다. 버튼 요청 줄은 발송 구분이 달라 세지 않는다.
@@ -698,7 +698,7 @@ export async function buildLetterNotice(letter: any): Promise<{ registrationId: 
 			"#{학원목록}": sectionListText(lines, "학원"),
 			"#{학사목록}": sectionListText(lines, "학교"),
 			"#{전달사항}": note,
-			"#{페이지ID}": `${Deno.env.get("REPORT_PATH") ?? "/academy-management/student_report.html"}?token=${await deps.token(registrationId)}`,
+			"#{페이지ID}": `${Deno.env.get("REPORT_PATH") ?? "/academy-management/student_report.html"}?token=${await deps.token(registrationId)}${letterOpenQuery(String(letter.id))}`,
 		},
 	}
 }

@@ -53,16 +53,27 @@ async function sentLettersOfReg(ds: string, regId: string): Promise<any[]> {
 	return out
 }
 
-// 캐시에 싣는 목록: 보낸 달, 최근 달부터. (v2.8.0 항목 148) 학생당 한 장이라 같은 달은 한 줄(registrationId = 그 장이 걸린 등록 하나).
+export const letterKey = (id: unknown) => String(id ?? "").replace(/-/g, "").toLowerCase()
+const titleOf = (p: any) => {
+	for (const v of Object.values(p?.properties ?? {}) as any[]) if (v?.type === "title" || Array.isArray(v?.title)) return (v.title ?? []).map((t: any) => t?.plain_text ?? "").join("").trim()
+	return ""
+}
+export type LetterListItem = { id: string; month: string; registrationId: string; title: string }
+
+// 캐시에 싣는 목록: 보낸 장, 최근 달부터. 한 장이 두 등록에 걸려도 한 줄(registrationId = 그 장이 걸린 등록 하나).
+// (261209 대표 "12월에 가정통신문 2개, 둘 다 보이게") 같은 달 다른 장은 따로 한 줄씩(id = 그 장). 같은 달 안은 먼저 만든 장부터.
 // 실패해도 리포트 동기화는 계속한다.
-export async function buildLetterList(regIds: string[]): Promise<{ month: string; registrationId: string }[]> {
+export async function buildLetterList(regIds: string[]): Promise<LetterListItem[]> {
 	if (!regIds.length) return []
 	try {
 		const ds = await reportLetterDeps.dataSourceId()
-		const perReg = await Promise.all(regIds.map(async (registrationId) => (await sentLettersOfReg(ds, registrationId)).map((l) => ({ month: monthOf(l), registrationId }))))
-		const byMonth = new Map<string, { month: string; registrationId: string }>()
-		for (const x of perReg.flat()) if (x.month && !byMonth.has(x.month)) byMonth.set(x.month, x)
-		return Array.from(byMonth.values()).sort((a, b) => b.month.localeCompare(a.month)).slice(0, LIST_LIMIT)
+		const perReg = await Promise.all(regIds.map(async (registrationId) => (await sentLettersOfReg(ds, registrationId)).map((l) => ({ id: letterKey(l.id), month: monthOf(l), registrationId, title: titleOf(l), created: String(l?.created_time ?? "") }))))
+		const byId = new Map<string, LetterListItem & { created: string }>()
+		for (const x of perReg.flat()) if (x.month && !byId.has(x.id)) byId.set(x.id, x)
+		return Array.from(byId.values())
+			.sort((a, b) => b.month.localeCompare(a.month) || a.created.localeCompare(b.created))
+			.slice(0, LIST_LIMIT)
+			.map(({ created: _c, ...x }) => x)
 	} catch (err) {
 		console.warn("[report-letter] 가정통신문 목록 건너뜀:", (err as Error)?.message ?? err)
 		return []
@@ -95,10 +106,11 @@ export type LetterView = {
 }
 
 // 그 학생의 이 달 가정통신문(그 등록이 걸린 보낸 장). 보낸 장이 없으면 null.
+// letterId가 있으면 그 장(같은 달 두 장 — 261209), 없으면(옛 캐시) 그 달 첫 장.
 // 일정은 알림톡과 같은 계산(그 학생이 그 달 다니는 반 전부). 안내 = 발송함 본문, 학생 안내 = 장 본문.
-export async function buildLetterView(regId: string, studentId: string, month: string): Promise<LetterView | null> {
+export async function buildLetterView(regId: string, studentId: string, month: string, letterId = ""): Promise<LetterView | null> {
 	const deps = reportLetterDeps
-	const letter = (await sentLettersOfReg(await deps.dataSourceId(), regId)).find((l) => monthOf(l) === month)
+	const letter = (await sentLettersOfReg(await deps.dataSourceId(), regId)).find((l) => monthOf(l) === month && (!letterId || letterKey(l.id) === letterKey(letterId)))
 	if (!letter) return null
 	const boxId = relIds(letter?.properties?.[PROP_MAILBOX])[0]
 	const [regs, box, classBody, studentBody] = await Promise.all([
