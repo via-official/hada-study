@@ -697,7 +697,7 @@ function studentLetters() {
     const k = letterKey(l)
     if (k && !seen.has(k)) { seen.add(k); out.push(l) }
   }
-  // 최근 달부터. 같은 달 안은 서버 순서(먼저 만든 장부터) 그대로.
+  // 최근 달부터. 같은 달 안은 서버 순서(최근에 만든 장부터) 그대로.
   return out.sort((a, b) => b.month.localeCompare(a.month))
 }
 function letterByKey(key) {

@@ -45,7 +45,7 @@ Deno.test("v2.8.0 항목 148 가정통신문 목록: 보낸 달마다 한 줄(�
 	eq(filters[0].and[1].or[0], { property: "안내문 전송 상태", select: { equals: "✅ 완료" } })
 })
 
-Deno.test("261209 같은 달 가정통신문 두 장: 목록에 둘 다(먼저 만든 장부터, 제목 포함), 본문은 장 id로 그 장", async () => {
+Deno.test("261209 같은 달 가정통신문 두 장: 목록에 둘 다(최근에 만든 장부터, 제목 포함), 본문은 장 id로 그 장", async () => {
 	const titled = (l: any, title: string, created: string) => ({ ...l, created_time: created, properties: { ...l.properties, "이름": { type: "title", title: [{ plain_text: title }] } } })
 	mock({ r1: [titled(letter("b-2", ["r1"], "2026-12", "box2"), "27.01 예시학생 가정통신문", "2026-12-05"), titled(letter("a-1", ["r1"], "2026-12", "box"), "26.12 수학 가정통신문", "2026-12-01")] }, {
 		bodies: { "a-1": [{ type: "paragraph", text: "첫 장" }], "b-2": [{ type: "paragraph", text: "둘째 장" }] },
@@ -55,8 +55,8 @@ Deno.test("261209 같은 달 가정통신문 두 장: 목록에 둘 다(먼저 �
 	const boxes: Record<string, string> = { box: "가정통신문 26.12", box2: "[스터디관] 2027년 겨울방학 특강안내" }
 	reportLetterDeps.getPage = ((id: string) => boxes[id] ? Promise.resolve({ id, properties: { "이름": { type: "title", title: [{ plain_text: boxes[id] }] } } }) : pageOf(id)) as any
 	eq(await buildLetterList(["r1"]), [
-		{ id: "a1", month: "2026-12", registrationId: "r1", title: "" },
 		{ id: "b2", month: "2026-12", registrationId: "r1", title: "[스터디관] 2027년 겨울방학 특강안내" },
+		{ id: "a1", month: "2026-12", registrationId: "r1", title: "" },
 	])
 	reportLetterDeps.getPage = pageOf
 	eq((await buildLetterView("r1", "s1", "2026-12", "b2"))?.studentBody, [{ type: "paragraph", text: "둘째 장" }])
