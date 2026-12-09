@@ -739,7 +739,8 @@ function mapReportToStudent(r) {
     father_phone: r.father_phone || "",
     primary_contact: r.primary_contact || "",
     notices: (r.notices || []).map((n) => ({ date: n.date || null, title: n.title || "", category: n.category || "" })),
-    letters: (r.letters || []).filter((l) => l && l.month).map((l) => ({ month: String(l.month), registrationId: String(l.registrationId || "") })),
+    // (261209) id·title: 같은 달 두 장을 따로 보이게(옛 캐시는 id 없음 → 달로 한 장).
+    letters: (r.letters || []).filter((l) => l && l.month).map((l) => ({ id: String(l.id || ""), month: String(l.month), registrationId: String(l.registrationId || ""), title: String(l.title || "") })),
     registrations: regs.map(mapRegistration),
   }
 }
