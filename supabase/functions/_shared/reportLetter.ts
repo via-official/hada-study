@@ -60,6 +60,14 @@ const titleOf = (p: any) => {
 }
 export type LetterListItem = { id: string; month: string; registrationId: string; title: string }
 
+// (261209 대표 "1월로 나오네") 화면 이름은 장 이름이 아니라 발송함 이름. 장 이름은 만들 때 달("27.01 …")이 박혀
+// 발송함 기간을 바꿔도 남는다. 발송함 이름이 자동 이름("가정통신문 26.12")이면 빈 값 → 화면이 "12월 가정통신문".
+const AUTO_BOX_TITLE = /^(가정통신문\s*\d{2}\.\d{2}|\d{2}\.\d{2}\s*가정통신문)$/
+export function letterDisplayTitle(boxTitle: string): string {
+	const t = String(boxTitle ?? "").trim()
+	return t && !AUTO_BOX_TITLE.test(t) ? t : ""
+}
+
 // 캐시에 싣는 목록: 보낸 장, 최근 달부터. 한 장이 두 등록에 걸려도 한 줄(registrationId = 그 장이 걸린 등록 하나).
 // (261209 대표 "12월에 가정통신문 2개, 둘 다 보이게") 같은 달 다른 장은 따로 한 줄씩(id = 그 장). 같은 달 안은 먼저 만든 장부터.
 // 실패해도 리포트 동기화는 계속한다.
@@ -67,7 +75,14 @@ export async function buildLetterList(regIds: string[]): Promise<LetterListItem[
 	if (!regIds.length) return []
 	try {
 		const ds = await reportLetterDeps.dataSourceId()
-		const perReg = await Promise.all(regIds.map(async (registrationId) => (await sentLettersOfReg(ds, registrationId)).map((l) => ({ id: letterKey(l.id), month: monthOf(l), registrationId, title: titleOf(l), created: String(l?.created_time ?? "") }))))
+		const boxTitles = new Map<string, Promise<string>>()
+		const boxTitle = (l: any) => {
+			const boxId = relIds(l?.properties?.[PROP_MAILBOX])[0]
+			if (!boxId) return Promise.resolve("")
+			if (!boxTitles.has(boxId)) boxTitles.set(boxId, reportLetterDeps.getPage(boxId).then((b: any) => letterDisplayTitle(titleOf(b))).catch(() => ""))
+			return boxTitles.get(boxId)!
+		}
+		const perReg = await Promise.all(regIds.map(async (registrationId) => Promise.all((await sentLettersOfReg(ds, registrationId)).map(async (l) => ({ id: letterKey(l.id), month: monthOf(l), registrationId, title: await boxTitle(l), created: String(l?.created_time ?? "") })))))
 		const byId = new Map<string, LetterListItem & { created: string }>()
 		for (const x of perReg.flat()) if (x.month && !byId.has(x.id)) byId.set(x.id, x)
 		return Array.from(byId.values())

@@ -703,10 +703,12 @@ function studentLetters() {
 function letterByKey(key) {
   return studentLetters().find((l) => letterKey(l) === key) || null
 }
-// 같은 달에 두 장 이상이면 장 제목으로 나눠 보인다. 한 장이면 "12월 가정통신문".
+// 이름: 발송함 이름(서버가 자동 이름 "가정통신문 26.12"면 빈 값으로 보냄). 빈 값이면 "12월 가정통신문".
+// 옛 캐시는 장 이름("27.01 …")이 들어 있을 수 있어 그 꼴은 쓰지 않는다(261209 대표 "1월로 나오네").
 function letterTitle(l) {
   if (!l) return "가정통신문"
-  return l.title && studentLetters().filter((x) => x.month === l.month).length > 1 ? l.title : letterLabel(l.month)
+  const t = String(l.title || "").trim()
+  return t && !/^\d{2}\.\d{2}\s/.test(t) && !/가정통신문\s*\d{2}\.\d{2}$/.test(t) ? t : letterLabel(l.month)
 }
 function letterRowHtml(l, fromList) {
   return `<button type="button" class="letter-row" onclick="openLetter(${jsArg(letterKey(l))}, ${fromList})"><b>${esc(letterTitle(l))}</b>${LETTER_CHEVRON}</button>`
